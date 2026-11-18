@@ -46,15 +46,11 @@
 #' @importFrom dplyr distinct
 #' @export bb_preprocess_hand
 bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
-                               # workingfolder=NULL,
                                bbopt=NULL,
-                               # sample_linepoints_dist=NULL,
-                               removesinks_method="breach_leastcost",
+                               # removesinks_method="breach_leastcost",
                                use_channelws=FALSE,
                                channelws_percentile=0,
                                channelws_setzero=FALSE,
-                               # removesinks_dist=NULL,
-                               # pourpoint_snap_dist=NULL,
                                overwrite=TRUE, return_raster=TRUE) {
   # dem=NULL
   # flowdir=NULL
@@ -107,13 +103,14 @@ bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
     demcond_file <- bb_get_demcondraster(workingfolder = workingfolder, returnobject = FALSE)
 
     # remove sinks
-    if (removesinks_method == "skip") {
-      file.copy(dem_file, demcond_file)
-    } else {
-      bb_wbt_removesinks(dem_file, demcond_file,
-                         method = removesinks_method, dist=bbopt$removesinks_dist)
-    }
-    message(sprintf("DEM conditioned with sink removal method %s",removesinks_method))
+    # assume already conditioned
+    # if (removesinks_method == "skip") {
+    #   file.copy(dem_file, demcond_file)
+    # } else {
+    #   bb_wbt_removesinks(dem_file, demcond_file,
+    #                      method = removesinks_method, dist=bbopt$removesinks_dist)
+    # }
+    # message(sprintf("DEM conditioned with sink removal method %s",removesinks_method))
 
     flow_acc_file <- bb_get_flowaccraster(workingfolder = workingfolder, returnobject = FALSE)
     flow_dir_file <- bb_get_flowdirraster(workingfolder = workingfolder, returnobject = FALSE)
@@ -124,6 +121,7 @@ bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
 
     # process on the fly if not created in advance
     if (!file.exists(bb_get_euclideandistraster(bbopt$workingfolder,returnobject = FALSE))) {
+      warning("euclidean distance selected and not yet processed, processing on the fly")
       bb_preprocess_euclideandist(bbopt$workingfolder)  # use default fill method for euclidean dist
     }
 
@@ -157,80 +155,12 @@ bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
   pourpoints <- bb_network_calcdownid(pourpoints,rivershp)
   colnames(pourpoints) <- gsub("downid","downID",colnames(pourpoints)) # for matching later attributes
 
-  # replace pointid with hpointid
-  # colnames(pourpoints) <- c("hpointid",colnames(pourpoints)[-1])
-
-  ####
-
-  # xxx to do - replace this exercise with sfnetwork to avoid the flow acc issue altogether
-
-  # compute downID for each pourpoint, even if out of snaps
-  # generally assume that flow acc is higher in downstream
-  # flowacc <- terra::rast(flow_acc_file) # bb_get_flowaccraster(bbopt$workingfolder, returnobject = TRUE)
-  # pourpoints$flowacc <- terra::extract(flowacc,pourpoints)[,2]
-  # rm(flowacc)
-  # pourpoints$downID <- NA
-  # for (i in 1:nrow(rivershp)) {
-  #   temp <- pourpoints[pourpoints$reachID == rivershp$reachID[i],]
-  #   reorder <- FALSE
-  #   if (nrow(temp) >8) { # use average of 4 points
-  #     if (mean(temp$flowacc[1:4],na.rm=TRUE) > mean(temp$flowacc[(nrow(temp)-3):(nrow(temp))],na.rm=TRUE)) {
-  #       # reorder in descending order
-  #       reorder <- TRUE
-  #     } # else continue
-  #   } else { # use first and last points
-  #     if (temp$flowacc[1] > temp$flow[nrow(temp)]) {
-  #       # reorder in descending order
-  #       reorder <- TRUE
-  #     } # else continue
-  #   }
-  #   # reorder points if needed
-  #   if (reorder) {
-  #     temp <- temp[order(-temp$pointid),]
-  #     temp$pointid <- seq(min(temp$pointid),nrow(temp)+min(temp$pointid)-1)
-  #   }
-  #   # compute downID
-  #   temp$downID[nrow(temp)] <- -1
-  #   temp$downID[1:(nrow(temp)-1)] <- temp$pointid[2:nrow(temp)]
-  #   # replace pourpoints with temp
-  #   pourpoints <- rbind(
-  #     temp,
-  #     pourpoints[pourpoints$reachID != rivershp$reachID[i],]
-  #   )
-  # }
-
-  ####
-
-  # rm(rivershp)
-  # pourpoints$rchdwnID <- pourpoints$downID
-  # pourpoints <- pourpoints[,-which(colnames(pourpoints)=="downID")]
   if (overwrite) {unlink(pourpoint_file)}
   sf::st_write(pourpoints, pourpoint_file)
-  # bb_wbt_pourpoints(pourpoint_file, flow_acc_file,
-  #                   snapped_pourpoint_file, snap_dist = bbopt$pourpoint_snap_dist)
 
-  ## reconcile snaps where points jump across junctions to another reachID
-  # restore point coordinates to original when this happens
-  # alternatively could just delete the points if they snap that far
-  # snapped_pourpoints <- read_sf(snapped_pourpoint_file)
-  # temp <- suppressWarnings(st_intersection(snapped_pourpoints,rivershp))
-  # temp <- temp[temp$reachID != temp$reachID.1,]
-  # if (nrow(temp)>0) {
-  #   for (i in 1:nrow(temp)) {
-  #     snapped_pourpoints[snapped_pourpoints$pointid == temp$pointid[i],]$geometry <-
-  #       pourpoints[pourpoints$pointid == temp$pointid[i],]$geometry
-  #
-  #   }
-  # }
-  # unlink(snapped_pourpoint_file)
-  # write_sf(snapped_pourpoints,snapped_pourpoint_file)
-  # rm(pourpoints)
-  # rm(snapped_pourpoints)
-
-  # skip snapping and just wriite pourpoints as snapped file
+  # skip snapping and just write pourpoints as snapped file
   unlink(snapped_pourpoint_file)
   st_write(pourpoints, snapped_pourpoint_file)
-
 
   ### HAND calculations -----
 

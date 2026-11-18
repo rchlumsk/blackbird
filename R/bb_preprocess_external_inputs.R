@@ -5,9 +5,9 @@
 #' centrelines, and saves the files.
 #'
 #' @param dem A Digital Elevation Model (DEM) as raster or file path
-#' @param demcond conditioned DEM raster or file path
-#' @param flowacc flow accumulation DEM raster or file path
-#' @param flowdir flow direction raster or file path
+#' @param demcond conditioned DEM raster or file path (optional)
+#' @param flowacc flow accumulation DEM raster or file path (optional)
+#' @param flowdir flow direction raster or file path (optional)
 #' @param rivershp river centrelines shapefile sf or file path
 #' @param workingfolder folder to read inputs from and write outputs to for blackbird operations
 #' @param overwrite whether to overwrite an existing file (default TRUE)
@@ -28,34 +28,34 @@ bb_preprocess_external_inputs <- function(dem=NULL,
                                           overwrite=TRUE) {
 
   if (is.null(dem)) {stop("dem is required")}
-  if (is.null(demcond)) {stop("demcond is required")}
-  if (is.null(flowacc)) {stop("flowacc is required")}
-  if (is.null(flowdir)) {stop("flowdir is required")}
+  if (is.null(demcond)) {warning("demcond is required, and will require processing")}
+  if (is.null(flowacc)) {warning("flowacc is not provided, and will require processing")}
+  if (is.null(flowdir)) {warning("flowdir is not provided, and will require processing")}
   if (is.null(rivershp)) {stop("rivershp is required")}
 
   if (is.null(workingfolder)) {"workingfolder is required"}
 
   ## check input validity
   dem <- bb_check_raster(dem)
-  demcond <- bb_check_raster(demcond)
-  flowacc <- bb_check_raster(flowacc)
-  flowdir <- bb_check_raster(flowdir)
+  if (!is.null(demcond)) {demcond <- bb_check_raster(demcond)}
+  if (!is.null(flowacc)) {flowacc <- bb_check_raster(flowacc)}
+  if (!is.null(flowdir)) {flowdir <- bb_check_raster(flowdir)}
   rivershp <- bb_check_shapefile(rivershp)
 
   ## check attributes of shapefile
-  if (any(c("reachID", "downID", "geometry")) %notin% colnames(rivershp)) {
+  if (any(!c("reachID", "downID", "geometry") %in% names(rivershp))) {
     stop("rivershp must have the attributes of reachID, downID, and geometry")
   }
 
   # check projections
-  bb_check_projections(list(dem,demcond,flowacc,flowdir))
+  bb_check_projections(Filter(Negate(is.null), list(dem,demcond,flowacc,flowdir))  )
   if (is.null(crs(rivershp)) | is.na(crs(rivershp)) | crs(rivershp,proj=TRUE) != crs(dem,proj=TRUE)) {
     stop("rivershp has a missing or mismatching coordinate reference system ")
   }
 
   # check other properties
-  bb_check_resolution(list(dem,demcond,flowacc,flowdir))
-  bb_check_extents(list(dem,demcond,flowacc,flowdir))
+  bb_check_resolution(Filter(Negate(is.null), list(dem,demcond,flowacc,flowdir)))
+  bb_check_extents(Filter(Negate(is.null), list(dem,demcond,flowacc,flowdir)))
 
   # check if (approximately) square
   if (round(res(dem)[1],3) != round(res(dem)[2],3)) {
@@ -76,18 +76,24 @@ bb_preprocess_external_inputs <- function(dem=NULL,
   dem_file <- bb_get_demraster(workingfolder = workingfolder, returnobject = FALSE)
   writeRaster(dem, dem_file, overwrite=overwrite)
 
-  demcond_file <- bb_get_demcondraster(workingfolder = workingfolder, returnobject = FALSE)
-  writeRaster(demcond, demcond_file, overwrite=overwrite)
+  if (!is.null(demcond)) {
+    demcond_file <- bb_get_demcondraster(workingfolder = workingfolder, returnobject = FALSE)
+    writeRaster(demcond, demcond_file, overwrite=overwrite)
+  }
 
-  flowacc_file <- bb_get_flowaccraster(workingfolder = workingfolder, returnobject = FALSE)
-  writeRaster(flowacc, flowacc_file, overwrite=overwrite)
+  if (!is.null(flowacc)) {
+    flowacc_file <- bb_get_flowaccraster(workingfolder = workingfolder, returnobject = FALSE)
+    writeRaster(flowacc, flowacc_file, overwrite=overwrite)
+  }
 
-  flowdir_file <- bb_get_flowdirraster(workingfolder = workingfolder, returnobject = FALSE)
-  writeRaster(flowdir, flowdir_file, overwrite=overwrite)
+  if (!is.null(flowdir)) {
+    flowdir_file <- bb_get_flowdirraster(workingfolder = workingfolder, returnobject = FALSE)
+    writeRaster(flowdir, flowdir_file, overwrite=overwrite)
+  }
 
   rivershp_file <- bb_get_rivershp(workingfolder = workingfolder, returnobject = FALSE)
-  writeRaster(rivershp, rivershp_file, overwrite=overwrite)
+  write_sf(rivershp, rivershp_file, overwrite=overwrite)
 
-  print("All files written to workingfolder successfully!")
+  print("All provided files written to workingfolder successfully!")
   return(TRUE)
 }

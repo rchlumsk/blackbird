@@ -69,7 +69,7 @@ bb_preprocess_interpolation_raster <- function(
       sppi <- spp
       sppi$within <- as.numeric(sf::st_within(spp, catchments_streamnodes[i,]))
       sppi <- sppi %>% filter(within==1)
-      sppi$depth <- catchments_streamnodes$depth[i]
+      # sppi$depth <- catchments_streamnodes$depth[i]
 
       # sorting in descending order not needed here
 

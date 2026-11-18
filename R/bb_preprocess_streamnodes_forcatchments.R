@@ -4,10 +4,9 @@
 #' Performs numerous checks and processing steps on a set of points intended as catchment outlets
 #' for streamnode configuration, then saves it.
 #'
-#' @param streamnodes As sf object of streamnodes or file path
-#' @param workingfolder folder to read inputs from and write outputs to for blackbird operations
+#' @param bbopt blackbird options object
+#' @param return_shp boolean whether to return shapefile
 #' @param overwrite whether to overwrite an existing file (default TRUE)
-#' @param calc_downid boolean whether to calculate downid (assumes it is already provided if \code{TRUE}).
 #'
 #' @return \item{catchment_streamnodes}{returns catchments_streamnodes}
 #'
@@ -32,7 +31,7 @@
 #' @export bb_preprocess_streamnodes_forcatchments
 bb_preprocess_streamnodes_forcatchments <- function(bbopt=NULL,
                                                     # snap_dist=NULL,
-                                                    calc_downid=TRUE,
+                                                    # calc_downid=TRUE,
                                                     return_shp=FALSE, overwrite=TRUE
                                                     ) {
 

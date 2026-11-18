@@ -212,7 +212,8 @@ bb_write_model_files_cpp <- function(modelname="modelname",
         writeLines(paste(c("    ",fp$nodeID[j], round(fp$flowprofile1[j],3) ),collapse="  "),fc)
       }
     }
-    writeLines(":EndSExplicitSteadyFlows", fc)
+    writeLines(":EndExplicitSteadyFlows", fc)
+    writeLines("", fc)
   }
 
   writeLines("# GlobalFlowMultiplier can be used to easily nudge flows in the model by the same multiplier", fc)
