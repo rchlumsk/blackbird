@@ -27,7 +27,7 @@ bb_preprocess_downslope_trace <- function(bbopt=NULL,
                           maxcol=30, wwthreshold=0.001) {
 
   # maxhand=20
-  # maxiterpercent=0.2
+  # maxiterpercent=0.3
   # maxcol=30
   # wwthreshold=0.005
 

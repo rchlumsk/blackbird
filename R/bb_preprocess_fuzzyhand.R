@@ -24,34 +24,17 @@ bb_preprocess_fuzzyhand <- function(bbopt=NULL,
   workingfolder <- bbopt$workingfolder
 
   dem <- bb_get_demraster(workingfolder)
-  dem2 <- dem
   dem <- as.vector(dem)
-
-  pourpoints <- bb_get_snappedpourpointshand(workingfolder)
-  rpp <- raster::rasterize(pourpoints,y=dem2, field="pointid")
-  rpp <- as.vector(rpp)
-  rpp[is.na(rpp)] <- -1 # set NA to-1 for easier processing
-  rpp <- as.integer(rpp)
-
-  # allids <- read.csv("MadRiverProject/allids_allcells.csv")
-  # validcells <- as.vector(unlist(read.csv("MadRiverProject/validcells.csv")))
-
-  allids <- bb_get_allids(workingfolder,returnobject=TRUE)
-  validcells <- as.vector(bb_get_validcells(workingfolder,returnobject=TRUE)[,1])
-
-  # sample rasters for pourpoints
-  pourpoints$elev <- raster::extract(dem2,pourpoints)[,2]
-  # pourpoints$streamnodeID <- raster::extract(catchment_raster,pourpoints)[,2]
-  pourpoints <- sf::st_drop_geometry(pourpoints)
-
   hand <- bb_get_handraster(workingfolder)
-  # hand <- as.vector(hand)
+  hand <- as.vector(hand)
+
+  rpp <- as.vector(unlist(bb_get_rppvec(workingfolder,returnobject=TRUE)))
+  allids <- bb_get_allids(workingfolder,returnobject=TRUE)
+  allrww <- bb_get_allrww(workingfolder,returnobject=TRUE)
+  validcells <- as.vector(unlist(bb_get_validcells(workingfolder,returnobject=TRUE)))
 
   # get all cells with multiple IDs (can maybe skip rpp, since single cell ones will already be rpp)
   mmid <- which(allids[,2]!=-1)
-
-
-  # rebuild HAND raster
 
   # indexing!
   # mmid refers to place in validcells
@@ -59,35 +42,44 @@ bb_preprocess_fuzzyhand <- function(bbopt=NULL,
   # value in validcells refers to full dimension of dem/hand raster
   # value in allids refers to pourpoint ID
 
+  # rebuild HAND raster
+  for (i in mmid) {
 
-  for (i in 1:length(mmid)) { # only iterating those cells with multiple drain points
+    ids <- allids[i,]
+    wts <- allrww[i,]
+    keep <- !is.na(ids) &
+        !is.na(wts) &
+        ids > 0 &
+        wts > 0
 
-    # extract allids
-    ppid <- allids[mmid[i],]
-    ppid <- as.vector(ppid[ppid!=-1])
-    ppid <- ppid[order(ppid)]
+    ids <- ids[keep]
+    wts <- wts[keep]
 
-    # compute HAND for all ids
-    elev <- dem[validcells[mmid[i]]] # elevation at cell
+    elev <- dem[validcells[i]]
 
-    handvals <- elev - pourpoints[pourpoints$pointid %in% ppid,]$elev
+    pp_cells <- sapply(ids, function(x) which(rpp == x)[1])
+    pp_elev <- dem[pp_cells]
 
-    # xxx add support for checking whether the points on the same rivershp
+    handvals <- elev - pp_elev
 
-    # xxx add support for other options - weighted mean, mean, min, max
+    # filter out negative hand values
+    handkeep <- which(handvals>0)
 
-    if (any(handvals < hand[validcells[mmid[i]]])) {
+    # update hand value if any left to evaluate
+    if (length(handkeep)>0) {
       if (handfunction == "min") {
-        hand[validcells[mmid[i]]] <- min(handvals)
+        hand[validcells[i]] <- min(handvals[handkeep])
       } else {
-        hand[validcells[mmid[i]]] <- weighted.mean(handvals, w=xxx)  # fix the weighting here
+        hand[validcells[i]] <- stats::weighted.mean(handvals[handkeep], w=wts[handkeep])
       }
     }
-
   }
 
   # save as fuzzy hand raster
-  writeRaster(hand,
+  hr <- bb_get_handraster(bbopt$workingfolder)
+  values(hr) <- hand
+
+  writeRaster(hr,
               bb_get_fuzzyhandraster(workingfolder,returnobject=FALSE),
               overwrite=TRUE)
 

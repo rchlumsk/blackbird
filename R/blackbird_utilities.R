@@ -3332,7 +3332,7 @@ bb_get_validcells <- function(workingfolder=NULL, returnobject=TRUE, include_wf=
 bb_get_rppvec <- function(workingfolder=NULL, returnobject=TRUE, include_wf=TRUE) {
   objectname <- "rppvec"
   result <- bb_get_object(objectname, workingfolder, returnobject, include_wf)
-  result <- as.vector(result) # special handling for this object
+  # result <- as.vector(unlist(result)) # special handling for this object
   return(result)
 }
 
@@ -4002,7 +4002,7 @@ bb_compute_preproc_hydprops = function(i, bbopt, preproc_table, a, sdf,
     nc_equalvelocity = finiteorzero( (sum(Aif_ni_prod_eqvel,na.rm=TRUE)/ Af)^(2.0/3.0) )
 
     # //} else if (manning_composite_method == "inverse_manning") {
-    nc_inversemanning <- A1D * Rh1D^(2/3) / K1D
+    nc_inversemanning <- finiteorzero(A1D * Rh1D^(2/3) / K1D)
     # //}
 
     if (bbopt$Manning_composite_method == "equal_force") {

@@ -39,6 +39,12 @@ bb_preprocess_snconndf <- function(bbmodel=NULL, subsetnodeIDs=NULL, handthresh=
                                    csndf=NULL,
                                    writefile=FALSE) {
 
+  # subsetnodeIDs=NULL
+  # handthresh=-1
+  # remove_USDS_nodes=FALSE
+  # csndf=NULL
+  # writefile=FALSE
+
   if (is.null(bbmodel)) {
     stop("bbmodel is required")
   }
@@ -162,9 +168,11 @@ bb_preprocess_snconndf <- function(bbmodel=NULL, subsetnodeIDs=NULL, handthresh=
           ee <- terra::extract(dem,ss, cells=TRUE,na.rm=TRUE) # [,2]
           craster <- terra::extract(catchmentraster, ss, cells=TRUE,na.rm=TRUE)
           df <- data.frame("cellid"=hh[,3], "hh"=hh[,2], "ee"=ee[,2], "craster"=craster[,2], "hhc"=NA)
-          if (runcond & (cid==csndf$mapsto | adjid==csndf$mapsto)) {
-            hhc <- terra::extract(condhand, ss, cells=TRUE,na.rm=TRUE)
-            df$hhc <- hhc[,2]
+          if (runcond) {
+            if ((cid==csndf$mapsto | adjid==csndf$mapsto)) {
+              hhc <- terra::extract(condhand, ss, cells=TRUE,na.rm=TRUE)
+              df$hhc <- hhc[,2]
+            }
           }
           # filter NA
           df <- df[which(!is.na(df$hh)),]
@@ -228,9 +236,13 @@ bb_preprocess_snconndf <- function(bbmodel=NULL, subsetnodeIDs=NULL, handthresh=
 
             # update transfer status column
             for (k in common_elements(which(!is.na(ciddf$craster)), which(!is.na(ciddf$craster2)))) {
-               if (is_upstream(ciddf[k,]$craster, ciddf[k,]$craster2, g)) {
-                ciddf$transfer[k] <- 1 # means that craster is upstream of craster2, transfer only allowed craster -> craster2
-               } else if (is_upstream(ciddf[k,]$craster2, ciddf[k,]$craster, g)) {
+               if (is_upstream(
+                  which(V(g)$name == as.character(ciddf[k,]$craster)),
+                  which(V(g)$name == as.character(ciddf[k,]$craster2)), g) ) {
+                ciddf$transfer[k] <- -1 # means that craster is upstream of craster2, transfer only allowed craster -> craster2
+               }else if (is_upstream(
+                  which(V(g)$name == as.character(ciddf[k,]$craster2)),
+                  which(V(g)$name == as.character(ciddf[k,]$craster)), g) ) {
                 ciddf$transfer[k] <- -1 # means that craster2 is upstream of craster, transfer only allowed craster2 -> craster
                }
             }

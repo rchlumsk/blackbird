@@ -34,6 +34,10 @@ bb_preprocess_interpolation_raster <- function(
                                bbgeom=NULL,
                                overwrite=TRUE, return_raster=FALSE) {
 
+  # bbgeom=gg
+  # overwrite=TRUE
+  # return_raster=FALSE
+
   if (is.null(bbopt) | "bb_options" %notin% class(bbopt)) {
     stop("bb_options class object bbopt is required")
   }
@@ -115,7 +119,11 @@ bb_preprocess_interpolation_raster <- function(
         if (sppi$downID[1] != sppi$pointid[2]) {
           sppi <- sppi[order(-sppi$pointid),]
           if (sppi$downID[1] != sppi$pointid[2]) {
-            stop("issue in ordering of pointid, downid does not follow convention with pointid")
+            # try ordering the other way to see if it fixes it
+            sppi <- sppi[order(sppi$pointid),]
+            if (sppi$downID[1] != sppi$pointid[2]) {
+              stop("issue in ordering of pointid, downid does not follow convention with pointid")
+            }
           }
         }
 

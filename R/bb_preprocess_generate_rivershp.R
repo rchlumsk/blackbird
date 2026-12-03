@@ -41,7 +41,7 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
                                    dontwrite=FALSE,
                                    return_shp=FALSE) {
 
-  # outlet_snap_dist=20
+  # outlet_snap_dist=30
   # flowacc_threshold=1e5
   # min_segment_length=100
   # river_snap_dist=3
@@ -103,6 +103,7 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
   bb_wbt_channels(flow_acc_file,flow_dir_file,tfrchannels,tfchannels,threshold=flowacc_threshold)
   rivershp <- read_sf(tfchannels)
 
+  # temp plot and manually edit if needed
   # plot(dem)
   # plot(rivershp$geometry,add=TRUE,col='magenta')
 
@@ -143,6 +144,15 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
     write_sf(rivershp, dsn=tfchannels)
     rm(catchmentshp)
   }
+
+  # temp plot and manually edit if needed
+  # plot(dem)
+  # plot(rivershp$geometry,add=TRUE,col='magenta')
+  # write_sf(rivershp, "temp_rivershp.shp")
+  # rivershp <- read_sf("temp_rivershp.shp")
+  # unlink(tfchannels)
+  # write_sf(rivershp, tfchannels)
+  ###
 
   # repair stream topology (vector input)
   tf1 <- tempfile(fileext=".shp")

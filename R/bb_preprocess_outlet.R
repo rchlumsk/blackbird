@@ -22,7 +22,12 @@
 bb_preprocess_outlet <- function(lastindex=1,
                     return_shp=FALSE, workingfolder=NULL, overwrite=TRUE) {
 
-  r <- bb_get_flowaccraster(workingfolder)
+  if (bbopt$use_euclidean) {
+     r <- bb_get_euclideandistflowaccraster(workingfolder)
+  } else {
+     r <- bb_get_flowaccraster(workingfolder)
+  }
+
   vals <- terra::values(r, mat = FALSE)
   valid <- which(!is.na(vals)) # Remove NAs
 
