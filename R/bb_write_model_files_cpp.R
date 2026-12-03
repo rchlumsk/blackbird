@@ -301,8 +301,13 @@ bb_write_model_files_cpp <- function(modelname="modelname",
   file.copy(bb_get_handpourpointIDraster(bbopt$workingfolder, returnobject = FALSE),
             file.path(workingfolder,"model",bb_get_handpourpointIDraster(workingfolder="GIS_files", returnobject=FALSE)))
   # bb_interp
-  file.copy(bb_get_interpraster(bbopt$workingfolder, returnobject = FALSE),
+  if (file.exists(bb_get_interpraster(bbopt$workingfolder, returnobject = FALSE))) {
+    file.copy(bb_get_interpraster(bbopt$workingfolder, returnobject = FALSE),
             file.path(workingfolder,"model",bb_get_interpraster(workingfolder="GIS_files", returnobject=FALSE)))
+  } else {
+    warning("bb_interp.tif is not found. Interpolation for depths may not be supported.")
+  }
+
   # bb_dem
   if (include_optional_raster){
       file.copy(bb_get_demraster(bbopt$workingfolder, returnobject = FALSE),

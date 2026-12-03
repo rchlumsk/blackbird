@@ -18,6 +18,8 @@
 #' # IOU examples
 #'
 #' @importFrom terra rast writeRaster crs res
+#' @improtFrom dplyr group_by summarize merge
+#' @importFrom sf st_line_merge
 #' @export bb_preprocess_dem
 bb_preprocess_external_inputs <- function(dem=NULL,
                                           demcond=NULL,
@@ -66,6 +68,27 @@ bb_preprocess_external_inputs <- function(dem=NULL,
   if (min(dem[!is.na(dem)]) < 0) {
       stop(sprintf("DEM has a minimum value of %.2f < 0, cannot support negative values in DEM.",
                    min(dem[!is.na(dem)])))
+  }
+
+  # recast rivershp to LINESTRING if needed
+  tt <- bb_check_geomtable(rivershp)
+  if (tt[,"MULTILINESTRING"] > 0) {
+    message("rivershp casted as a MULTILINESTRING, recasting to LINESTRING. Please check that all features appear as they should.")
+    # rivershp_recast <- sf::st_cast(rivershp, to="LINESTRING")
+    #
+    # rivershp_recast <- rivershp_recast %>%
+    #   group_by(reachID) %>%
+    #   summarize(do_union = TRUE,
+    #         downID = first(downID))
+
+    rivershp <- rivershp %>%
+      mutate(geometry = st_line_merge(geometry)) %>%
+      st_cast("LINESTRING")
+
+    if (nrow(rivershp) != nrow(rivershp_recast)) {
+      warning("rivershp was recast to LINESTRING but the number of rows in the feature differ. Please review!")
+    }
+    # rivershp  <- rivershp_recast
   }
 
   # write to workingfolder if provided

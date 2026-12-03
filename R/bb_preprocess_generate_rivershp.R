@@ -46,6 +46,7 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
   # min_segment_length=100
   # river_snap_dist=3
   # return_shp=FALSE
+  # clip_to_catchment=TRUE
 
   # if (is.null(rivershp)) {stop("rivershp is required")}
   if (is.null(bbopt)) {stop("bbopt is required")}
@@ -101,6 +102,9 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
   ## generate channels
   bb_wbt_channels(flow_acc_file,flow_dir_file,tfrchannels,tfchannels,threshold=flowacc_threshold)
   rivershp <- read_sf(tfchannels)
+
+  # plot(dem)
+  # plot(rivershp$geometry,add=TRUE,col='magenta')
 
   if (clip_to_catchment) {
     ## delineate basic watershed at outlet and remove other streams
@@ -163,6 +167,8 @@ bb_preprocess_generate_rivershp <- function(bbopt=NULL,
   }
 
   # xxx desired functionality - option to keep only the longest branch?
+
+  ## prune rivershp and then recombine
 
   # simplify reaches
   # look for reaches with a single downID that is not shared by any other reach downIDs

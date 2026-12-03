@@ -1881,6 +1881,34 @@ bb_match_raster_extents_resample <- function(x=NULL, y=NULL, method="bilinear") 
   return(x)
 }
 
+#' @title Adjust raster resolution by resampling
+#'
+#' @description
+#' Adjusts the resolution of a raster by resampling to that resolution
+#'
+#' @param x raster you wish to adjust the extents of
+#' @param resolution numeric of the desired resolution (or calculated from rounding from original resolution)
+#' @param method passed onto \code{terra::resample(method=method)}
+#'
+#' @return {processed raster with desired resolution}
+#'
+#' @examples
+#'
+#' @importFrom terra ext resample
+#' @export bb_match_raster_extents_resample
+bb_match_raster_resolution_resample <- function(x=NULL, resolution=NULL, method="bilinear") {
+
+  ## get resolution
+  if (is.null(resolution)) {
+    resolution <- round(res(x)[1],0)
+  }
+
+  rr <- rast(ext=ext(x), resolution=resolution, crs=crs(x))
+  x <- resample(x,rr)
+
+  return(x)
+}
+
 #' @title Check extents of two or more rasters
 #'
 #' @description
@@ -2322,19 +2350,32 @@ bb_compare_netcdf <- function(bbopt=NULL, filename="bb_ncdf.nc", workingfolder=N
 #' @return {matrix of adjacent cell indices for each x}
 #' @seealso this [Stack Overflow thread](https://stackoverflow.com/questions/56771620/get-values-from-adjacent-cells-raster-r)
 #' @noRd
-adj <- function(x, rr, globalsearch) {
-  nc <- ncol(rr)
-  ngb <- c(-nc-1, -nc, -nc+1, -1, +1, +nc-1, +nc, +nc+1)
-  # x is cell ID, ngb=nbrs
-  a <- x + ngb
-  # the below line is not strictly needed, so it should be faster without it
-  # a[a < 1 | a > ncell(rr)] <- NA
+# adj_old <- function(x, rr, globalsearch) {
+#   nc <- ncol(rr)
+#   ngb <- c(-nc-1, -nc, -nc+1, -1, +1, +nc-1, +nc, +nc+1)
+#   # x is cell ID, ngb=nbrs
+#   a <- x + ngb
+#   # the below line is not strictly needed, so it should be faster without it
+#   # a[a < 1 | a > ncell(rr)] <- NA
+#   if (!globalsearch) {
+#     col <- colFromCell(rr, x)
+#     if (col == 1) {
+#       a[c(1,4,6)] <- NA
+#     } else if (col==nc) {
+#       a[c(3,5,8)] <- NA
+#     }
+#   }
+#   a
+# }
+adj <- function(x, left_edge, right_edge,
+                ngb_offsets,
+                globalsearch = FALSE) {
+  a <- x + ngb_offsets
   if (!globalsearch) {
-    col <- colFromCell(rr, x)
-    if (col == 1) {
-      a[c(1,4,6)] <- NA
-    } else if (col==nc) {
-      a[c(3,5,8)] <- NA
+    if (left_edge[x]) {
+      a[c(1L, 4L, 6L)] <- NA_integer_
+    } else if (right_edge[x]) {
+      a[c(3L, 5L, 8L)] <- NA_integer_
     }
   }
   a
@@ -2349,21 +2390,28 @@ adj <- function(x, rr, globalsearch) {
 #' @return {vector of two weights}
 #' @seealso this [Stack Overflow thread](https://stackoverflow.com/questions/56771620/get-values-from-adjacent-cells-raster-r)
 #' @noRd
-downslope_dinf <- function(dir,ww=1) {
-  ccdirs <- c("N", "NE", "E", "SE","S","SW","W","NW","N")
-  ccvec <- seq(0,360,45)
-  if (dir!=360) {
-    ind <- c(which(ccvec > dir)[1]-1,which(ccvec > dir)[1])
-    w1 <- (ccvec[ind[2]]-dir)/45*ww
-    w2 <- (dir-ccvec[ind[1]])/45*ww
-    # cc <- ccdirs[ind]
-  } else {
-    w1=ww
-    w2=0
-    ind <- c(1,2)
-  }
-  df <- data.frame(t(c(w1,w2)))
-  return(df)
+# downslope_dinf_old <- function(dir,ww=1) {
+#   ccdirs <- c("N", "NE", "E", "SE","S","SW","W","NW","N")
+#   ccvec <- seq(0,360,45)
+#   if (dir!=360) {
+#     ind <- c(which(ccvec > dir)[1]-1,which(ccvec > dir)[1])
+#     w1 <- (ccvec[ind[2]]-dir)/45*ww
+#     w2 <- (dir-ccvec[ind[1]])/45*ww
+#     # cc <- ccdirs[ind]
+#   } else {
+#     w1=ww
+#     w2=0
+#     ind <- c(1,2)
+#   }
+#   df <- data.frame(t(c(w1,w2)))
+#   return(df)
+# }
+downslope_dinf <- function(dir, ww = 1) {
+  if (dir == 360)
+    return(c(ww, 0))
+  frac <- (dir %% 45) / 45
+  c((1 - frac) * ww,
+    frac * ww)
 }
 
 #' @title Calculate downslope DInf weight vector direction
@@ -2374,20 +2422,28 @@ downslope_dinf <- function(dir,ww=1) {
 #' @return {vector of two index directions}
 #' @seealso this [Stack Overflow thread](https://stackoverflow.com/questions/56771620/get-values-from-adjacent-cells-raster-r)
 #' @noRd
+# downslope_dinf_ind_old <- function(dir) {
+#   ccdirs <- c("N", "NE", "E", "SE","S","SW","W","NW","N")
+#   ccvec <- seq(0,360,45)
+#   if (dir!=360) {
+#     ind <- c(which(ccvec > dir)[1]-1,which(ccvec > dir)[1])
+#   } else {
+#     ind <- c(1,2)
+#   }
+#   # correct ind to N
+#   ind[which(ind>8)] <- ind[which(ind>8)]-8
+#   df <- data.frame(t(ind))
+#   return(df)
+# }
 downslope_dinf_ind <- function(dir) {
-  ccdirs <- c("N", "NE", "E", "SE","S","SW","W","NW","N")
-  ccvec <- seq(0,360,45)
-  if (dir!=360) {
-    ind <- c(which(ccvec > dir)[1]-1,which(ccvec > dir)[1])
-  } else {
-    ind <- c(1,2)
+  if (dir == 360) {
+    return(c(1L, 2L))
   }
-  # correct ind to N
-  ind[which(ind>8)] <- ind[which(ind>8)]-8
-  df <- data.frame(t(ind))
-  return(df)
+  upper <- floor(dir / 45) + 1L
+  ind <- c(upper, upper + 1L)
+  ind[ind > 8L] <- ind[ind > 8L] - 8L
+  ind
 }
-
 
 #' @title Checks reachID on nearest rivershp for snapped_streamnodes
 #' @details
@@ -2584,6 +2640,19 @@ is_upstream <- function(a, b, g) {
   b %in% subcomponent(g, a, mode = "out")
 }
 
+
+#' @title Create the table summary of sf geometry types
+#' Applies the \code{st_geometry_type to the sf object and returns result as a table}
+#' @return {table of geometry types}
+#' @export bb_check_geomtable
+bb_check_geomtable <- function(x) {
+  tt <- table(sf::st_geometry_type(x))
+  df <- t(data.frame(as.vector(tt)))
+  colnames(df) <- names(tt)
+  rownames(df) <- NULL
+  return(df)
+}
+
 ### ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ### BLACKBIRD SUPPORT UTILITIES ----
 ### ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2767,7 +2836,7 @@ bb_generate_flow_table <- function(geometry=NULL) {
 #' @export bb_get_fileinfo
 bb_get_fileinfo <- function(objectname=NULL) {
 
-  sdf <- data.frame(matrix(ncol=3,nrow=54,byrow=TRUE,
+  sdf <- data.frame(matrix(ncol=3,nrow=56,byrow=TRUE,
                            data=c(
                              c("rivershp",                    "bb_rivershp.shp","sf"),
                              c("demraster",                   "bb_dem.tif","SpatRaster"),
@@ -2816,7 +2885,9 @@ bb_get_fileinfo <- function(objectname=NULL) {
                              c("bboptionsrdata",              "bb_options.rds","rds"),
                              c("hydraulicoutput",             "bb_hydraulic_output.csv","csv"),
                              c("allids",                      "bb_allids_dinf.csv","csv"),
+                             c("allrww",                      "bb_allrww_dinf.csv","csv"),
                              c("validcells",                  "bb_validcells_dinf.csv","csv"),
+                             c("rppvec",                      "bb_rpprvec.csv","csv"),
                              c("handfuzzyraster",             "bb_hand_fuzzy.tif","SpatRaster"),
                              c("catchmentsrasterstack",       "bb_catchments_fromstreamnodes_rasterstack.tif","SpatRaster"),
                              c("depthraster",                 "bb_results_depth.tif","SpatRaster"),
@@ -3244,9 +3315,24 @@ bb_get_allids <- function(workingfolder=NULL, returnobject=TRUE, include_wf=TRUE
 }
 
 #' @rdname bb_get
+bb_get_allrww <- function(workingfolder=NULL, returnobject=TRUE, include_wf=TRUE) {
+  objectname <- "allrww"
+  result <- bb_get_object(objectname, workingfolder, returnobject, include_wf)
+  return(result)
+}
+
+#' @rdname bb_get
 bb_get_validcells <- function(workingfolder=NULL, returnobject=TRUE, include_wf=TRUE) {
   objectname <- "validcells"
   result <- bb_get_object(objectname, workingfolder, returnobject, include_wf)
+  return(result)
+}
+
+#' @rdname bb_get
+bb_get_rppvec <- function(workingfolder=NULL, returnobject=TRUE, include_wf=TRUE) {
+  objectname <- "rppvec"
+  result <- bb_get_object(objectname, workingfolder, returnobject, include_wf)
+  result <- as.vector(result) # special handling for this object
   return(result)
 }
 

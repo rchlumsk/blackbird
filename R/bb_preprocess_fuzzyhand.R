@@ -5,6 +5,7 @@
 #' cell is connected to through downslope dinf tracing.
 #'
 #' @param bbopt blackbird options object
+#' @param handfunction method used to compute the updated HAND values (options 'weightedmean','min')
 #' @return {\code{TRUE} if processed properly}
 #
 #' @examples
@@ -13,7 +14,8 @@
 #' @importFrom terra rast writeRaster crs res
 #' @importFrom raster raster extract rasterize
 #' @export bb_preprocess_fuzzyhand
-bb_preprocess_fuzzyhand <- function(bbopt=NULL) {
+bb_preprocess_fuzzyhand <- function(bbopt=NULL,
+                                    handfunction="weightedmean") {
 
   if (is.null(bbopt)) {
     stop("bbopt is required")
@@ -70,8 +72,16 @@ bb_preprocess_fuzzyhand <- function(bbopt=NULL) {
 
     handvals <- elev - pourpoints[pourpoints$pointid %in% ppid,]$elev
 
+    # xxx add support for checking whether the points on the same rivershp
+
+    # xxx add support for other options - weighted mean, mean, min, max
+
     if (any(handvals < hand[validcells[mmid[i]]])) {
-      hand[validcells[mmid[i]]] <- min(handvals)
+      if (handfunction == "min") {
+        hand[validcells[mmid[i]]] <- min(handvals)
+      } else {
+        hand[validcells[mmid[i]]] <- weighted.mean(handvals, w=xxx)  # fix the weighting here
+      }
     }
 
   }

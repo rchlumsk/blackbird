@@ -2860,7 +2860,7 @@ bb_geometry <- setRefClass("bb_geometry", field = list(geomname = "character",
         x <- .self$streamnodeList[[i]]$depthdf$Area
 
         # all zero and not a headwater node
-        if (all(x == 0) & x$streamnodeList[[2]]$upnodeID1==-1 & x$streamnodeList[[2]]$upnodeID2==-1) {
+        if (all(x == 0) & .self$streamnodeList[[i]]$upnodeID1==-1 & .self$streamnodeList[[i]]$upnodeID2==-1) {
           issuecount <- issuecount+1
           message(sprintf("Cross-sectional flow area for streamnode %i (index %i) is all zero",
                            sdf$nodeID[i], i))

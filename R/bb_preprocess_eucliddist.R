@@ -32,7 +32,7 @@
 #' @importFrom terra rast writeRaster crs res distance rasterize
 #' @export bb_preprocess_euclideandist
 bb_preprocess_euclideandist <- function(workingfolder=NULL,
-                                        removesinks_method="fill_wl",removesinks_dist=NULL,
+                                        removesinks_method="breach",removesinks_dist=NULL,
                                         overwrite=TRUE) {
 
   if (is.null(workingfolder)) {"workingfolder is required"}
@@ -43,6 +43,8 @@ bb_preprocess_euclideandist <- function(workingfolder=NULL,
   } else {
     stop("dem does not exist, must process first")
   }
+
+  # add warning if DEM is not an even number in resolution xxx
 
   if (file.exists(bb_get_rivershp(workingfolder,returnobject = FALSE))) {
     rivershp <- bb_get_rivershp(workingfolder)
@@ -64,6 +66,11 @@ bb_preprocess_euclideandist <- function(workingfolder=NULL,
   pp <- terra::as.polygons(dem) %>% aggregate(dissolve = TRUE)
   rr <- bb_wbt_clip_raster_to_polygon(rr,pp,return_raster = TRUE)
   rm(pp)
+
+  if (!bb_check_extents(list(dem,rr))) {
+    rr <- bb_match_raster_extents_resample(rr, dem)
+  }
+
   writeRaster(rr, bb_get_euclideandistraster(workingfolder,returnobject=FALSE), overwrite=overwrite)
 
   # remove sinks

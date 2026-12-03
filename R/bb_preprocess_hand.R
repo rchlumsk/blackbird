@@ -152,6 +152,8 @@ bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
   #   warning("Since bbopt$interpolation_postproc_method does not contain an interp method, downid on HAND pourpoints not computed")
   # }
 
+  # rivershp <- st_cast(rivershp, to="LINESTRING")
+
   pourpoints <- bb_network_calcdownid(pourpoints,rivershp)
   colnames(pourpoints) <- gsub("downid","downID",colnames(pourpoints)) # for matching later attributes
 
@@ -204,6 +206,7 @@ bb_preprocess_hand <- function(dem=NULL, flowdir=NULL, rivershp=NULL,
   dem_by_id <- split(mdem, mcatchmentrr)
 
   # Compute quantiles
+  # takes min by default if channelws not used or changed
   qvals <- lapply(dem_by_id, quantile, probs = channelws_percentile, na.rm = TRUE)
 
   # compute zdrainage by reclass

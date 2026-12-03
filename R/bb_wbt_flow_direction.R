@@ -12,7 +12,7 @@
 #' @examples
 #'
 #'
-#' @importFrom raster raster
+#' @importFrom terra rast
 #' @importFrom whitebox wbt_d8_pointer
 #' @export bb_wbt_flow_direction
 bb_wbt_flow_direction <- function(fn_dem_ns, fn_flowdir, method="d8", return_raster = FALSE) {
@@ -33,7 +33,7 @@ bb_wbt_flow_direction <- function(fn_dem_ns, fn_flowdir, method="d8", return_ras
   }
 
   if (return_raster) {
-    return(raster(fn_flowdir))
+    return(rast(fn_flowdir))
   } else {
     return(TRUE)
   }
