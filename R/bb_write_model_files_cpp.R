@@ -258,23 +258,55 @@ bb_write_model_files_cpp <- function(modelname="modelname",
   writeLines(sprintf(":ManningCompositeMethod %s",toupper(bbopt$Manning_composite_method)), fc)
   writeLines(sprintf(":SilentRun %s",bbopt$silent_cp), fc)  # update to merge silent_cp, silent_nd
   writeLines(sprintf(":FroudeThreshold %.4f",bbopt$Froude_threshold), fc)
+  writeLines("# :SkipHeadwaterNodes ", fc)
+  # writeLines("",fc)
 
   writeLines("\n### Calibration parameter ----", fc)
   writeLines(sprintf(":RoughnessMultiplier %s",bbopt$roughness_multiplier), fc)
+  # writeLines("",fc)
 
   writeLines("\n### XSection Specific Options ----", fc)
   writeLines(sprintf(":XSectionDX %s",bbopt$dx), fc)
-  writeLines(sprintf(":UseOverbankCalcs %s",bbopt$xs_use_obcalcs), fc)
+  # writeLines(sprintf(":UseOverbankCalcs %s",bbopt$xs_use_obcalcs), fc)
   writeLines(sprintf(":XSectionConveyanceMethod %s",toupper(bbopt$xsection_conveyance_method)), fc)
   writeLines(sprintf(":ManningEnforceValues %s",bbopt$Manning_enforce_values), fc)
+  # writeLines("",fc)
 
   writeLines("\n### Reach Specific Options ----", fc)
   # writeLines(sprintf(":ReachConveyanceMethod %s",toupper(bbopt$catchment_conveyance_method)), fc)
   writeLines(sprintf(":ReachIntegrationMethod %s",toupper(bbopt$catchment_integration_method)), fc)
+  # writeLines("",fc)
+
+  writeLines("\n### Run Options ----", fc)
+  writeLines(":GISPath GIS_files", fc)
+  writeLines("# :SilentRun", fc)
+  writeLines("# :DebugRun # also turns on NoisyRun", fc)
+  writeLines("# :NoisyRun", fc)
+  # writeLines("",fc)
+
+  writeLines("\n### Spill Flow Options ----", fc)
+  if (is.null(snconndf)) {
+    writeLines("#  :EnableSpillFlow", fc)
+  } else {
+     writeLines(":EnableSpillFlow", fc)
+  }
+  writeLines("# :SpillFlowIterationLimit  5  # max number of times to re-run model with spill flow calcs", fc)
+  writeLines("# :SpillFlowToleranceDepth 0.01  # threshold in metres below which to stop", fc)
+  writeLines("# :SpillFlowCoefficient 0.1 #m2/s  # K transfer parameter", fc)
+  writeLines("# :SpillFlowDeltaThreshold 0.01 # threshold for change in max spill depth before stopping", fc)
+  writeLines("# :SpillFlowDeltaThresholdMinVal 0.1  # min value of spill depth before the deltathreshold kicks in", fc)
+  # writeLines("",fc)
 
   writeLines("\n### PostProcessing Options ----", fc)
   writeLines(sprintf(":PostprocessingInterpolationMethod %s",gsub("-","_",toupper(bbopt$interpolation_postproc_method))), fc)
-  writeLines(":GISPath GIS_files", fc)
+  writeLines("# :PostprocessingInterpolationMethod NONE ", fc)
+  writeLines("# :PostprocessingInterpolationMethod CATCHMENT_HAND ", fc)
+  writeLines("# :PostprocessingInterpolationMethod INTERP_HAND ", fc)
+  writeLines("# :WriteWSLRaster", fc)
+  writeLines("# :DontWriteDepthRaster", fc)
+  writeLines("# :PostprocessingSubsetNodes 227-255, 256, 257", fc)
+  writeLines("# :WritePngFormat", fc)
+  writeLines("",fc)
 
   close(fc)
 
