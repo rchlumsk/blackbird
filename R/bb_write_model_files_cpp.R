@@ -127,6 +127,11 @@ bb_write_model_files_cpp <- function(modelname="modelname",
     }
   }
 
+  ## check for constricted streamnodes
+  if (bbopt$use_preproc) {
+    bb_check_constrictions(geometry)
+  }
+
   ## write out preprocessed tables ----
   geometry$write_preprocessed_depthdf(bbopt = bbopt, modelname = paste0(modelname, "_reaches"))
 

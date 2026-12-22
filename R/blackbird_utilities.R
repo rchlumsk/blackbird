@@ -4075,7 +4075,104 @@ bb_compute_preproc_hydprops = function(i, bbopt, preproc_table, a, sdf,
   return(preproc_table)
 }
 
+#' @title Check streamnodes for constricted (slot-like) sections
+#'
+#' @description
+#' Flags streamnodes whose preprocessed conveyance is far below that of their neighbours
+#' on the same reach, at the same water surface elevation.
+#'
+#' @param geometry bb_geometry object whose streamnodes have depth tables
+#'   (after \code{compute_preprocessed_depthdf})
+#' @param levels fractions of each node's maximum table depth at which to compare (default 25, 50 and 75 percent)
+#' @param k_ratio_min a node is flagged if its conveyance is below this fraction of the
+#'   median of its neighbours' at every level (default 0.25)
+#' @param return_catchments if TRUE, also return the catchment polygons of the flagged nodes,
+#'   for mapping (default FALSE)
+#'
+#' @return a data frame with one row per streamnode checked (nodeID, reachID, neighbours,
+#'   k_ratio_max, flagged); if \code{return_catchments} is TRUE, a list with that data
+#'   frame (\code{table}) and an sf object of the flagged catchments (\code{catchments})
+#'
+#' @details
+#' A node that stays below \code{k_ratio_min} at every level is a "slot": a section much
+#' narrower than the river, usually because its catchment does not span the channel.
+#' Slots force high velocities and can choke the standard step solution. Neighbours on
+#' another reach (across a junction) are left out, since they carry a different flow.
+#' The ratio at each level is the node's conveyance divided by the median of its
+#' same-reach neighbours' conveyance at the same elevation; \code{k_ratio_max} is the
+#' largest of these, so a node is flagged only if it is narrow at all levels.
+#'
+#' The same check runs in blackbirdcpp at the start of \code{hyd_compute_profile}.
+#'
+#' @examples
+#' # after preprocessing, before writing the model files:
+#' # chk <- bb_check_constrictions(geometry)
+#' # chk[chk$flagged, ]
+#'
+#' @importFrom stats approx median setNames
+#' @export bb_check_constrictions
+bb_check_constrictions <- function(geometry, levels = c(0.25, 0.5, 0.75), k_ratio_min = 0.25,
+                                   return_catchments = FALSE) {
 
+  if (!inherits(geometry, "bb_geometry")) {
+    stop("geometry must be of class bb_geometry")
+  }
+
+  sns <- geometry$streamnodeList
+  byid <- setNames(sns, vapply(sns, function(s) as.character(s$nodeID), character(1)))
+
+  # conveyance of a node at water surface elevation z, interpolated from its table
+  k_at <- function(node, z) {
+    df <- node$depthdf
+    d <- z - node$min_elev
+    if (nrow(df) == 0 || d <= min(df$Depth)) {
+      return(0)
+    }
+    approx(df$Depth, df$K_Total, xout = min(d, max(df$Depth)))$y
+  }
+
+  out <- list()
+  for (sn in sns) {
+    if (nrow(sn$depthdf) == 0) next
+
+    nb_ids <- c(sn$downnodeID, sn$upnodeID1, sn$upnodeID2)
+    nb_ids <- as.character(nb_ids[nb_ids != -1])
+    nb_ids <- nb_ids[nb_ids %in% names(byid)]
+    nbs <- Filter(function(nb) nb$reachID == sn$reachID && nrow(nb$depthdf) > 0, byid[nb_ids])
+    if (length(nbs) == 0) next
+
+    dmax <- max(sn$depthdf$Depth)
+    ratios <- vapply(levels, function(f) {
+      z <- sn$min_elev + f * dmax
+      k_nb <- median(vapply(nbs, function(nb) k_at(nb, z), numeric(1)))
+      if (k_nb > 0) k_at(sn, z) / k_nb else 1
+    }, numeric(1))
+
+    out[[length(out) + 1]] <- data.frame(
+      nodeID = sn$nodeID,
+      reachID = sn$reachID,
+      neighbours = paste(vapply(nbs, function(nb) nb$nodeID, integer(1)), collapse = ","),
+      k_ratio_max = max(ratios),
+      flagged = max(ratios) < k_ratio_min)
+  }
+  res <- do.call(rbind, out)
+
+  flagged <- res[res$flagged, ]
+  if (nrow(flagged) > 0) {
+    warning(sprintf(paste0("%i streamnode(s) have conveyance below %.0f%% of their same-reach ",
+                           "neighbours' at every level checked: %s. Their catchments may not span ",
+                           "the channel; check the catchment boundaries."),
+                    nrow(flagged), 100 * k_ratio_min, paste(flagged$nodeID, collapse = ", ")))
+  }
+
+  if (return_catchments) {
+    polys <- lapply(byid[as.character(flagged$nodeID)], function(s) s$catchmentshp)
+    polys <- Filter(function(p) inherits(p, "sf") && nrow(p) > 0, polys)
+    catchments <- if (length(polys) > 0) do.call(rbind, polys) else NULL
+    return(list(table = res, catchments = catchments))
+  }
+  res
+}
 
 
 # to do xxx - add shear stress, shear power, etc. calculations
